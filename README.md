@@ -320,6 +320,48 @@ The distributed entry point also accepts the local XXZ, XYZ and Heisenberg2D
 Hamiltonians. Supply the corresponding chain/grid sizes and parameter ranges;
 `--param-min` and `--param-max` are a pair with one entry per physical parameter.
 
+## TKAN-condition Heisenberg experiment
+
+The dedicated benchmark runner preserves VTNQS's current width-32, 8-head,
+8-layer architecture and matches the recorded TKAN test's physical/training
+protocol: a periodic 10-by-10 spin-half AF-Heisenberg lattice (J=1), 500 updates,
+100 independent samples globally per update, constant learning rate 5e-4,
+seed 101, no Marshall sign or symmetry restrictions, and elementwise gradient
+clipping to [-10, 10] after gradient reduction. The covariance loss has no
+energy-dependent rescaling. Adam uses beta1=0.9, beta2=0.999 and epsilon=1e-7;
+PyTorch and Keras retain their respective epsilon/bias-correction conventions.
+The current VTNQS and the previous TKAN have different architectures and
+parameter counts; this is not a parameter-matched or multi-seed comparison.
+
+```sh
+CUDA_VISIBLE_DEVICES=0,1 python -m torch.distributed.run --standalone --nproc-per-node=2 \
+  -m VTNQS.benchmark_heisenberg --size 10 --steps 500 --samples 100 \
+  --learning-rate 5e-4 --seed 101
+```
+
+Each GPU samples 50 configurations and evaluates all 200 bonds together. The
+10,000 connected configurations per GPU are evaluated in one model call, with
+`minibatch=None` and no chunking. Parallel-spin bonds are carried as unchanged
+configurations and give zero transverse contribution, following the TKAN local
+energy convention. The original TQS `Heisenberg2D` class is unchanged; this
+runner explicitly uses positive spin-half exchange coefficients instead of
+that class's sign-transformed Pauli coefficients.
+
+The run writes `protocol.json`, `training.csv`, a checkpoint every 50 updates,
+and `result.json` after all requested updates and a fresh 100-sample evaluation.
+Checkpoint dictionaries contain the model, Adam state, step and protocol; RNG
+state is not saved. Row k is the estimate before update k, so the post-update-500
+evaluation is reported separately from the final training row.
+
+Plot all recorded energies, plus a labeled trailing mean, with:
+
+```sh
+python -m pip install matplotlib
+python -m VTNQS.plot_energy results/heisenberg_l10_s100_t500_lr5e4_seed101
+```
+
+This produces PNG, PDF, SVG and figure notes beside the unmodified CSV.
+
 ## Validation
 
 Run the bounded validation suite explicitly from the repository root:
