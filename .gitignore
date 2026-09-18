@@ -1,0 +1,23 @@
+# Local Python environments and build artifacts
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Training outputs
+results/
+checkpoints/
+*.ckpt
+*.pt
+*.pth
+*.log
+
+# Local credentials and editor settings
+.env
+.env.*
+.vscode/
+.idea/
+.DS_Store
