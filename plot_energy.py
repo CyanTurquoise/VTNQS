@@ -29,7 +29,7 @@ def main():
         'axes.linewidth': 0.8, 'legend.frameon': False,
         'svg.fonttype': 'none', 'pdf.fonttype': 42,
     })
-    fig, ax = plt.subplots(figsize=(6.8, 4.2), constrained_layout=True)
+    fig, ax = plt.subplots(figsize=(7.2, 4.4), constrained_layout=True)
     ax.plot(steps, energy, color='#9ab1c5', linewidth=0.8, alpha=0.8,
             label=f"Recorded energy ({protocol['samples_per_step']} samples/update)")
     ax.plot(steps, trailing, color='#245d82', linewidth=1.7,
@@ -45,8 +45,9 @@ def main():
     ax.grid(axis='y', color='#dce1e5', linewidth=0.5, alpha=0.7)
     ax.legend(loc='best', fontsize=8)
     prefix = directory / 'energy_per_site_vs_steps'
-    for extension in ('png', 'pdf', 'svg'):
-        fig.savefig(prefix.with_suffix('.' + extension), dpi=300)
+    fig.savefig(prefix.with_suffix('.png'), dpi=600)
+    fig.savefig(prefix.with_suffix('.pdf'))
+    fig.savefig(prefix.with_suffix('.svg'))
     plt.close(fig)
     (directory / 'figure_notes.json').write_text(json.dumps({
         'source': 'training.csv', 'rows_plotted': len(rows), 'rows_excluded': 0,
