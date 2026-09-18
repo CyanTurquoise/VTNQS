@@ -51,7 +51,8 @@ The upstream licenses are included in `LICENSE-TQS` and `LICENSE-VVT`.
 ## Files
 
 - `model.py`: TQS conditioning sequence, model assembly and output heads.
-- `pos_encoding.py`: independent copy of TQS's 1D and 2D positional encodings.
+- `pos_encoding.py`: TQS's 1D and 2D positional encodings. The 1D learned prefix
+  is concatenated on each forward pass so updates and loaded weights take effect.
 - `transformer_layer.py`: TQS's residual, LayerNorm, ReLU feed-forward and
   cloned-layer stack, with geometry passed to attention.
 - `attention.py`: causal VVT-derived spatial linear attention.
@@ -65,6 +66,8 @@ The upstream licenses are included in `LICENSE-TQS` and `LICENSE-VVT`.
 - `optimizer.py`: Adam, the original learning-rate schedule, training loop,
   CSV/NumPy logs and model-weight checkpoints.
 - `main.py`: the original TQS 1D Ising training configuration using VTNQS.
+- `tests/validate.py`: small-system normalization, causality, sampling, exact
+  Hamiltonian/gradient comparisons, checkpoint reloads and bounded VMC runs.
 
 ## Architecture
 
@@ -257,8 +260,31 @@ already been loaded into a matching VTNQS model and uses the original 100000-ste
 schedule offset by default. Reusing an output directory and experiment name
 replaces that experiment's CSV, configuration and latest-weight files.
 
-## Status
+## Validation
 
-The environment and editable package installation are complete. No model tests,
-model imports, forward/backward runs, sampling runs, training, or benchmarks
-were executed. Dependency installation does not validate model behavior.
+Run the bounded validation suite explicitly from the repository root:
+
+```sh
+python tests/validate.py --device cuda:0 --output-dir results/validation
+```
+
+The suite records `report.json` and short training artifacts in the requested
+output directory. It checks both chain and rectangular-grid inputs, prefix/full
+scoring agreement, future-spin independence, probability normalization, U(1)
+sampling, local energies and VMC gradients against small dense Hamiltonians,
+checkpoint reloads, and seven total Adam/VMC updates.
+
+The original TQS 1D position code cached the concatenation of learned prefix
+embeddings at initialization. That prevented subsequent updates or checkpoint
+loads from affecting that prefix in the forward pass. VTNQS constructs this
+concatenation at each forward call; the encoding formula and backbone are
+unchanged. A regression check explicitly changes the learned positions and
+checks their effect on the model output.
+
+Weighted sampler groups receive one random symmetry operation per group, so
+their represented copies are correlated. Frequency checks compare independent
+unweighted samples and the expanded weighted symmetry orbit with the scored
+distribution; they do not treat a group's copies as independent symmetry draws.
+
+These are functional and small-system correctness checks, not a converged
+ground-state energy experiment or a speed comparison with the original TQS.

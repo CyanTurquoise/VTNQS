@@ -1,7 +1,9 @@
-"""Independent copy of TQS's original positional encodings.
+"""Independent implementation of TQS's original positional encodings.
 
 Source: yuanhangzhang98/transformer_quantum_state/pos_encoding.py.
 The encoding formulas and learned conditioning-position embeddings are kept.
+The 1D prefix is concatenated during forward so optimizer updates and
+checkpoint loading are reflected in the actual positional encoding.
 See LICENSE-TQS.
 """
 
@@ -33,10 +35,11 @@ class TQSPositionalEncoding1D(nn.Module):
         pe[:, 0::2] = torch.sin(position * div_term)
         pe[:, 1::2] = torch.cos(position * div_term)
         pe = pe.unsqueeze(1)
-        self.pe = torch.cat([self.param_embedding, pe], dim=0)
+        self.pe = pe
 
     def forward(self, x, system_size=None):
-        x = x + self.pe[:x.size(0)]
+        pe = torch.cat([self.param_embedding, self.pe], dim=0)
+        x = x + pe[:x.size(0)]
         return self.dropout(x)
 
 
