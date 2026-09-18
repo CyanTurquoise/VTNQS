@@ -66,8 +66,12 @@ The upstream licenses are included in `LICENSE-TQS` and `LICENSE-VVT`.
 - `optimizer.py`: Adam, the original learning-rate schedule, training loop,
   CSV/NumPy logs and model-weight checkpoints.
 - `main.py`: the original TQS 1D Ising training configuration using VTNQS.
+- `distributed_optimizer.py` and `distributed_main.py`: unchunked, one-process-
+  per-GPU training with DDP gradient synchronization and global VMC statistics.
 - `tests/validate.py`: small-system normalization, causality, sampling, exact
   Hamiltonian/gradient comparisons, checkpoint reloads and bounded VMC runs.
+- `tests/validate_distributed.py`: weighted-gradient/Adam equivalence and actual
+  two-GPU VMC updates, with each rank's report saved separately.
 
 ## Architecture
 
@@ -260,12 +264,76 @@ already been loaded into a matching VTNQS model and uses the original 100000-ste
 schedule offset by default. Reusing an output directory and experiment name
 replaces that experiment's CSV, configuration and latest-weight files.
 
+## Two-GPU training
+
+Activate the project environment and launch one worker per GPU:
+
+```sh
+CUDA_VISIBLE_DEVICES=0,1 python -m torch.distributed.run --standalone --nproc-per-node=2 \
+  -m VTNQS.distributed_main
+```
+
+This uses the same default Ising family, widths, layer count and Adam schedule
+as `main.py`. The backbone and attention formulas are unchanged. Each process
+constructs a complete model on its own GPU; DDP synchronizes the initial weights
+and gradients. Rank zero chooses the system size and Hamiltonian parameters
+for every update and broadcasts them. Sampling seeds differ by rank.
+
+`--batch` is the global nominal sample count and `--max-unique` is the global
+branching threshold. Both are divided across ranks, with any remainder assigned
+to the first ranks. Defaults of 1000000 and 100 therefore become 500000 nominal
+draws and a branching threshold of 50 per GPU. Set each global budget to at least
+the number of ranks. As in the original sampler, the branching threshold is not
+a strict bound on the number of strings.
+
+**There is no sample, connected-state, gradient, or evaluation chunking in the
+distributed path.** The wrapper sets `model.minibatch=None` even if a model was
+constructed with a minibatch value. Each GPU evaluates its whole local workload.
+Distributing independent sampling work between GPUs is the only batch partition.
+
+For local sampling weights that sum to one, rank r contributes its nominal
+sample fraction `b_r / B` to the global energy mean and variance. All ranks use
+this common mean for centering and the original TQS energy scale. Since DDP
+averages gradients, the local loss is multiplied by `world_size * b_r / B`.
+The resulting gradient equals the weighted gradient over the combined samples,
+including uneven per-rank sample counts. Sampling and local energies call the
+raw model without DDP collectives; only the differentiable scoring pass goes
+through DDP, once per update.
+
+Only rank zero writes configurations, CSV/NumPy logs and model-weight checkpoints.
+The default output directory is `VTNQS/results/distributed/`. Update timings
+synchronize CUDA and report the maximum across ranks; file writing is outside
+the timed update. Checkpoints use the original model's state dictionary without
+DDP prefixes and can be loaded for single-GPU evaluation. They retain the
+weights-only checkpoint policy described above.
+
+For a fixed 4-by-4 J1-J2 example:
+
+```sh
+CUDA_VISIBLE_DEVICES=0,1 python -m torch.distributed.run --standalone --nproc-per-node=2 \
+  -m VTNQS.distributed_main --hamiltonian J1J2 --sizes 4x4 --periodic \
+  --param-min 0.5 --param-max 0.5 --steps 1000 --batch 256 --max-unique 32 \
+  --output-dir results/ddp_j1j2_4x4
+```
+
+The distributed entry point also accepts the local XXZ, XYZ and Heisenberg2D
+Hamiltonians. Supply the corresponding chain/grid sizes and parameter ranges;
+`--param-min` and `--param-max` are a pair with one entry per physical parameter.
+
 ## Validation
 
 Run the bounded validation suite explicitly from the repository root:
 
 ```sh
 python tests/validate.py --device cuda:0 --output-dir results/validation
+```
+
+To validate distributed statistics, gradients, one Adam update against a
+single-process reference, identical replica weights, and six actual VMC updates:
+
+```sh
+CUDA_VISIBLE_DEVICES=0,1 python -m torch.distributed.run --standalone --nproc-per-node=2 \
+  tests/validate_distributed.py --output-dir results/distributed-validation
 ```
 
 The suite records `report.json` and short training artifacts in the requested
