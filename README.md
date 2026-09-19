@@ -51,6 +51,9 @@ The upstream licenses are included in `LICENSE-TQS` and `LICENSE-VVT`.
 ## Files
 
 - `model.py`: TQS conditioning sequence, model assembly and output heads.
+- `tqs_baseline.py`: standalone copy of the official TQS model with native
+  masked-softmax attention and native initialization. Its 2D outputs and initial
+  state dictionary are checked against the official source.
 - `pos_encoding.py`: TQS's 1D and 2D positional encodings. The 1D learned prefix
   is concatenated on each forward pass so updates and loaded weights take effect.
 - `transformer_layer.py`: TQS's residual, LayerNorm, ReLU feed-forward and
@@ -361,6 +364,32 @@ python -m VTNQS.plot_energy results/heisenberg_l10_s100_t500_lr5e4_seed101
 ```
 
 This produces PNG, PDF, SVG and figure notes beside the unmodified CSV.
+
+### Original TQS control
+
+Use the same benchmark with `--model tqs` to restore the original TQS model:
+
+```sh
+OMP_NUM_THREADS=1 CUDA_VISIBLE_DEVICES=0 python -m torch.distributed.run \
+  --standalone --nproc-per-node=1 -m VTNQS.benchmark_heisenberg \
+  --model tqs --size 10 --steps 500 --samples 100 --learning-rate 5e-4 \
+  --seed 101 --output-dir results/tqs_heisenberg_l10_s100_t500_lr5e4_seed101
+```
+
+The Hamiltonian, sampling, covariance loss, Adam settings, gradient clipping and
+output formats are shared with the VTNQS benchmark. The baseline uses native
+PyTorch TransformerEncoder/TransformerEncoderLayer, including the original
+packed Q/K/V projection initialization. It has the same 52,132 trainable
+parameters in this configuration. This tests the complete attention replacement
+and its initialization, rather than a kernel-only change with identical weights.
+Different GPU counts also change the rank-specific sampling streams; timing
+comparisons across server allocations are not controlled speed comparisons.
+
+To check the standalone baseline against an official TQS checkout:
+
+```sh
+python tests/check_tqs_baseline.py --official-root /path/to/transformer_quantum_state
+```
 
 ## Validation
 

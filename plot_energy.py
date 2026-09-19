@@ -36,7 +36,7 @@ def main():
             label='Trailing mean (up to 20 updates)')
     ax.set_xlabel('VMC update')
     ax.set_ylabel(r'Energy per site, $E/N$ ($J=1$)')
-    ax.set_title(f"VTNQS: {protocol['lattice_size']} × {protocol['lattice_size']} "
+    ax.set_title(f"{protocol.get('model', 'VTNQS')}: {protocol['lattice_size']} × {protocol['lattice_size']} "
                  'periodic Heisenberg', loc='left', pad=30)
     ax.text(0, 1.035, f"Spin ½  |  Adam, LR = {protocol['learning_rate']:g}  |  "
             f"seed {protocol['seed']}  |  {protocol['world_size']} GPUs",

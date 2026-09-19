@@ -1,4 +1,4 @@
-"""Unchunked two-GPU VTNQS run under the previous TKAN Heisenberg protocol.
+"""Unchunked TQS/VTNQS runs under the previous TKAN Heisenberg protocol.
 
 Uses H = sum_<ij> S_i dot S_j, S = sigma/2, with periodic boundaries.
 No Marshall transformation, magnetization restriction or symmetry averaging.
@@ -23,6 +23,7 @@ from torch.nn.parallel import DistributedDataParallel
 
 from .distributed_optimizer import distributed_energy_statistics
 from .model import TransformerModel
+from .tqs_baseline import TransformerModel as OriginalTQS
 from .model_utils import compute_psi, sample_without_weight
 
 
@@ -92,6 +93,7 @@ def real_variance(energy, mean, rank_weight, n):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--model', choices=['vtnqs', 'tqs'], default='vtnqs')
     parser.add_argument('--size', type=int, default=10)
     parser.add_argument('--steps', type=int, default=500)
     parser.add_argument('--samples', type=int, default=100)
@@ -107,8 +109,9 @@ def main():
     dist.init_process_group('nccl', device_id=device)
     rank, world = dist.get_rank(), dist.get_world_size()
     torch.manual_seed(args.seed)
-    model = TransformerModel([[args.size, args.size]], 0, 32, 8, 32, 8,
-                             dropout=0, minibatch=None)
+    model_class = OriginalTQS if args.model == 'tqs' else TransformerModel
+    model = model_class([[args.size, args.size]], 0, 32, 8, 32, 8,
+                        dropout=0, minibatch=None)
     model.set_param(torch.tensor([args.size, args.size]), torch.empty(0))
     loss_model = DistributedDataParallel(CovarianceLoss(model, world),
                                         device_ids=[local_rank], broadcast_buffers=False)
@@ -123,6 +126,10 @@ def main():
     weights = torch.full((local_samples,), 1 / local_samples)
     output = Path(args.output_dir).resolve()
     protocol = {
+        'model': 'TQS' if args.model == 'tqs' else 'VTNQS',
+        'attention': 'native masked softmax' if args.model == 'tqs' else 'causal vicinity linear',
+        'attention_initialization': 'native PyTorch TQS' if args.model == 'tqs' else 'VVT truncated normal',
+        'tqs_reference_commit': '55e3dc34243c696da202f666160e4d9642a05bd8',
         'lattice_size': args.size, 'num_spins': hamiltonian.n,
         'num_bonds': hamiltonian.num_bonds, 'boundary_condition': 'periodic',
         'hamiltonian': 'sum_nearest_neighbors S_i dot S_j; S=sigma/2; J=1',
@@ -144,7 +151,9 @@ def main():
         'global_spin_flip': False,
         'energy_row_semantics': 'row k is sampled before update k, after k-1 updates',
         'primary_metric': 'last_10_mean_training_energy_per_site',
-        'torch': torch.__version__, 'GPU': torch.cuda.get_device_name(device),
+        'torch': str(torch.__version__), 'GPU': torch.cuda.get_device_name(device),
+        'cpu_threads': torch.get_num_threads(),
+        'matmul_allow_tf32': torch.backends.cuda.matmul.allow_tf32,
         'commit': subprocess.check_output(
             ['git', '-C', str(Path(__file__).resolve().parent), 'rev-parse', 'HEAD'],
             text=True,
