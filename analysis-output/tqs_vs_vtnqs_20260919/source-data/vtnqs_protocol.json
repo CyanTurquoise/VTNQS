@@ -1,0 +1,56 @@
+{
+  "lattice_size": 10,
+  "num_spins": 100,
+  "num_bonds": 200,
+  "boundary_condition": "periodic",
+  "hamiltonian": "sum_nearest_neighbors S_i dot S_j; S=sigma/2; J=1",
+  "j1": 1.0,
+  "j2": 0.0,
+  "steps": 500,
+  "samples_per_step": 100,
+  "sampling": "independent ancestral samples",
+  "world_size": 2,
+  "samples_per_rank": [
+    50,
+    50
+  ],
+  "learning_rate": 0.0005,
+  "learning_rate_schedule": "constant",
+  "optimizer": "torch.optim.Adam",
+  "betas": [
+    0.9,
+    0.999
+  ],
+  "epsilon": 1e-07,
+  "gradient_clip": [
+    -10,
+    10
+  ],
+  "gradient_clip_after_DDP_reduction": true,
+  "energy_loss_rescaling": false,
+  "seed": 101,
+  "rank_sampling_seeds": [
+    101,
+    102
+  ],
+  "embedding_size": 32,
+  "n_head": 8,
+  "n_hid": 32,
+  "n_layers": 8,
+  "parameter_count": 52132,
+  "dtype": "float32",
+  "dropout": 0,
+  "minibatch": null,
+  "chunking": false,
+  "connected_configurations_per_step": 20000,
+  "apply_marshall_sign": false,
+  "U1": false,
+  "C4v": false,
+  "spin_parity": false,
+  "global_spin_flip": false,
+  "energy_row_semantics": "row k is sampled before update k, after k-1 updates",
+  "primary_metric": "last_10_mean_training_energy_per_site",
+  "torch": "2.8.0+cu128",
+  "GPU": "NVIDIA GeForce RTX 4090",
+  "commit": "08eb18a03fcff4bd06fc989ef66a977e16afe33f"
+}

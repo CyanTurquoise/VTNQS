@@ -157,9 +157,9 @@ class TransformerModel(nn.Module):
 
     @staticmethod
     def softsign(x):
-        """
-            Defined in Hibat-Allah, Mohamed, et al. 
-                        "Recurrent neural network wave functions." 
+        r"""
+            Defined in Hibat-Allah, Mohamed, et al.
+                        "Recurrent neural network wave functions."
                         Physical Review Research 2.2 (2020): 023358.
             Used as the activation function on the phase output
             range: (-2pi, 2pi)
@@ -184,7 +184,7 @@ class TransformerModel(nn.Module):
         if self.minibatch is None:
             src = self.encoder(src) * math.sqrt(self.embedding_size)  # (seq, batch, embedding)
             # src = src + self.pos_embedding[:len(src)]  # (seq, batch, embedding)
-            src = self.pos_encoder(src, system_size)  # (seq, batch, embedding)  
+            src = self.pos_encoder(src, system_size)  # (seq, batch, embedding)
             output = self.transformer_encoder(src, self.src_mask)  # (seq, batch, embedding)
             psi_output = output[self.seq_prefix_len - 1:]  # only use the physical degrees of freedom
             amp = F.log_softmax(self.amp_head(psi_output), dim=-1)  # (seq, batch, phys_dim)
@@ -202,7 +202,7 @@ class TransformerModel(nn.Module):
                 src_i = src[:, i * minibatch:(i + 1) * minibatch]
                 src_i = self.encoder(src_i) * math.sqrt(self.embedding_size)  # (seq, batch, embedding)
                 # src_i = src_i + self.pos_embedding[:len(src_i)]  # (seq, batch, embedding)
-                src_i = self.pos_encoder(src_i, system_size)  # (seq, batch, embedding)  
+                src_i = self.pos_encoder(src_i, system_size)  # (seq, batch, embedding)
                 output_i = self.transformer_encoder(src_i, self.src_mask)  # (seq, batch, embedding)
                 psi_output = output_i[self.seq_prefix_len - 1:]  # only use the physical degrees of freedom
                 amp_i = F.log_softmax(self.amp_head(psi_output), dim=-1)  # (seq, batch, phys_dim)

@@ -391,6 +391,20 @@ To check the standalone baseline against an official TQS checkout:
 python tests/check_tqs_baseline.py --official-root /path/to/transformer_quantum_state
 ```
 
+Compare recorded runs and export the full trajectory, fresh-checkpoint figure,
+numeric table and descriptive analysis bundle:
+
+```sh
+python -m VTNQS.compare_heisenberg --tqs-run results/tqs_run \
+  --vtnqs-run results/vtnqs_run --output-dir analysis-output/tqs_vs_vtnqs
+```
+
+The recorded seed-101 comparison is under
+`analysis-output/tqs_vs_vtnqs_20260919/`. It includes both source CSVs and
+protocols. There is one training run per model; the reports do not treat
+individual updates as independent replicates or claim an algorithm-level
+significance result.
+
 ## Validation
 
 Run the bounded validation suite explicitly from the repository root:
